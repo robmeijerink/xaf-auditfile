@@ -1,7 +1,7 @@
 #![allow(clippy::unwrap_used)]
 
 use rust_decimal::Decimal;
-use xaf_auditfile::{AccountId, Auditfile, Finding, FindingKind, RelationId, VatCodeId};
+use xaf_auditfile::{AccountId, Auditfile, Finding, FindingKind, RelationId, Severity, VatCodeId};
 
 const WEBSHOP: &str = include_str!("fixtures/webshop.xaf");
 
@@ -316,4 +316,23 @@ fn file_without_lists_reports_every_reference() {
             .iter()
             .any(|k| matches!(k, FindingKind::UnbalancedTransaction { .. }))
     );
+}
+
+#[test]
+fn findings_have_a_fixed_code_and_severity() {
+    let xml = webshop_with(
+        "<accID>8000</accID>\n            <docRef>5001",
+        "<accID>8999</accID>\n            <docRef>5001",
+    );
+    let findings = validate(&xml);
+    assert_eq!(findings.len(), 1, "{findings:#?}");
+    assert_eq!(findings[0].code(), "UNKNOWN_ACCOUNT");
+    assert_eq!(findings[0].severity(), Severity::Error);
+}
+
+#[test]
+fn a_shared_rgs_code_is_only_a_warning() {
+    let kind = FindingKind::DuplicateRgsCode("BLimBanRba".into());
+    assert_eq!(kind.code(), "DUPLICATE_RGS_CODE");
+    assert_eq!(kind.severity(), Severity::Warning);
 }

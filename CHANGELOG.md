@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- `detect_version` recognises the XAF version of a file from its root element and namespace,
+  including 3.1 and 3.2, which cannot be read. `Version` names the version.
+- `Auditfile::from_slice` reads a file from bytes, for use without a file system (WebAssembly).
+- Every finding has a fixed `code()` such as `UNBALANCED_TRANSACTION` and a `severity()`. An RGS
+  code shared by several accounts is a warning; everything else is an error.
+
 ## 0.1.1 - 2026-11-01
 
 - `Error::Xml` now reports the underlying parser error as its source.
