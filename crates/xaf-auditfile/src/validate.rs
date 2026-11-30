@@ -549,6 +549,79 @@ fn line_location(
 mod tests {
     use super::*;
 
+    fn every_kind() -> Vec<FindingKind> {
+        let totals = ControlTotals {
+            lines_count: 0,
+            total_debit: Decimal::ZERO,
+            total_credit: Decimal::ZERO,
+        };
+        vec![
+            FindingKind::UnbalancedTransaction {
+                debit: Decimal::ONE,
+                credit: Decimal::ZERO,
+            },
+            FindingKind::UnbalancedOpeningBalance {
+                debit: Decimal::ONE,
+                credit: Decimal::ZERO,
+            },
+            FindingKind::UnknownAccount("1".into()),
+            FindingKind::UnknownVatCode("1".into()),
+            FindingKind::UnknownRelation("1".into()),
+            FindingKind::UnknownPeriod(1),
+            FindingKind::DuplicateAccount("1".into()),
+            FindingKind::DuplicateVatCode("1".into()),
+            FindingKind::DuplicateRelation("1".into()),
+            FindingKind::DuplicateRgsCode("1".into()),
+            FindingKind::DuplicateTransactionNr("1".into()),
+            FindingKind::ControlTotalMismatch {
+                stated: totals.clone(),
+                actual: totals,
+            },
+        ]
+    }
+
+    /// The codes are a promise to callers that translate or filter on them: changing one is a
+    /// breaking change, and this test is where that shows.
+    #[test]
+    fn codes_are_fixed() {
+        let codes: Vec<_> = every_kind().iter().map(FindingKind::code).collect();
+        assert_eq!(
+            codes,
+            [
+                "UNBALANCED_TRANSACTION",
+                "UNBALANCED_OPENING_BALANCE",
+                "UNKNOWN_ACCOUNT",
+                "UNKNOWN_VAT_CODE",
+                "UNKNOWN_RELATION",
+                "UNKNOWN_PERIOD",
+                "DUPLICATE_ACCOUNT",
+                "DUPLICATE_VAT_CODE",
+                "DUPLICATE_RELATION",
+                "DUPLICATE_RGS_CODE",
+                "DUPLICATE_TRANSACTION_NR",
+                "CONTROL_TOTAL_MISMATCH",
+            ]
+        );
+    }
+
+    #[test]
+    fn only_a_duplicate_rgs_code_is_a_warning() {
+        for kind in every_kind() {
+            let expected = if matches!(kind, FindingKind::DuplicateRgsCode(_)) {
+                Severity::Warning
+            } else {
+                Severity::Error
+            };
+            assert_eq!(kind.severity(), expected, "{}", kind.code());
+        }
+    }
+
+    #[test]
+    fn severity_shows_a_fixed_word() {
+        assert_eq!(Severity::Error.to_string(), "error");
+        assert_eq!(Severity::Warning.to_string(), "warning");
+    }
+
     #[test]
     fn addition_stops_at_the_limits_instead_of_panicking() {
         assert_eq!(add(Decimal::MAX, Decimal::ONE), Decimal::MAX);

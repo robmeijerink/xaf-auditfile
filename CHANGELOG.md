@@ -7,6 +7,8 @@
 - `Auditfile::from_slice` reads a file from bytes, for use without a file system (WebAssembly).
 - Every finding has a fixed `code()` such as `UNBALANCED_TRANSACTION` and a `severity()`. An RGS
   code shared by several accounts is a warning; everything else is an error.
+- `Auditfile::lines` gives every transaction line as a flat `JournalLine`, with its journal,
+  transaction number, both dates, account, both descriptions, amount and side.
 
 ## 0.1.1 - 2026-11-01
 

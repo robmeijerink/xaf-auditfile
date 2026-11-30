@@ -134,7 +134,9 @@ pub use codes::{AccountKind, JournalKind, RelationKind};
 pub use company::{Address, Company};
 pub use header::{FiscalYear, Header, Period, Software};
 pub use ids::{AccountId, CountryCode, CurrencyCode, JournalId, RelationId, VatCodeId};
-pub use journal::{ControlTotals, ForeignAmount, Journal, Transaction, TransactionLine, VatLine};
+pub use journal::{
+    ControlTotals, ForeignAmount, Journal, JournalLine, Transaction, TransactionLine, VatLine,
+};
 pub use ledger::{LedgerAccount, OpeningBalance, OpeningBalanceLine};
 pub use relation::Relation;
 pub use vat::VatCode;
@@ -169,5 +171,23 @@ impl Auditfile {
         self.journals
             .iter()
             .flat_map(|journal| journal.transactions.iter().map(move |t| (journal, t)))
+    }
+
+    /// All transaction lines in document order, each with its journal and transaction, as one
+    /// flat list: one item per `trLine`.
+    pub fn lines(&self) -> impl Iterator<Item = JournalLine<'_>> {
+        self.transactions().flat_map(|(journal, transaction)| {
+            transaction.lines.iter().map(move |line| JournalLine {
+                journal_id: &journal.id,
+                transaction_nr: &transaction.nr,
+                date: transaction.date,
+                effective_date: line.effective_date,
+                account_id: &line.account,
+                description: line.description.as_deref(),
+                transaction_description: transaction.description.as_deref(),
+                amount: line.amount.value,
+                side: line.amount.side,
+            })
+        })
     }
 }

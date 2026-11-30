@@ -1,7 +1,7 @@
 use rust_decimal::Decimal;
 use time::Date;
 
-use super::amount::Amount;
+use super::amount::{Amount, Side};
 use super::codes::JournalKind;
 use super::ids::{AccountId, CurrencyCode, JournalId, RelationId, VatCodeId};
 
@@ -117,4 +117,39 @@ pub struct Journal {
     pub offset_account: Option<AccountId>,
     /// Transactions.
     pub transactions: Vec<Transaction>,
+}
+
+/// A transaction line together with the journal and transaction it belongs to, as given by
+/// [`Auditfile::lines`](crate::Auditfile::lines).
+///
+/// The fields borrow from the [`Auditfile`](crate::Auditfile). For anything not here, such as the
+/// VAT or the customer, use [`Auditfile::transactions`](crate::Auditfile::transactions).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct JournalLine<'a> {
+    /// Journal (`jrnID`).
+    pub journal_id: &'a JournalId,
+    /// Transaction number (`transaction/nr`).
+    pub transaction_nr: &'a str,
+    /// Transaction date (`trDt`). The same for every line of a transaction.
+    pub date: Date,
+    /// Effective date of the line (`trLine/effDate`).
+    pub effective_date: Date,
+    /// Account (`trLine/accID`).
+    pub account_id: &'a AccountId,
+    /// Description of the line (`trLine/desc`).
+    pub description: Option<&'a str>,
+    /// Description of the transaction (`transaction/desc`).
+    pub transaction_description: Option<&'a str>,
+    /// Amount as written in the file, so it may be negative (`amnt`).
+    pub amount: Decimal,
+    /// Debit or credit (`amntTp`).
+    pub side: Side,
+}
+
+impl JournalLine<'_> {
+    /// The amount with debit as positive and credit as negative, as [`Amount::signed`].
+    pub fn signed_amount(&self) -> Decimal {
+        Amount::new(self.amount, self.side).signed()
+    }
 }
