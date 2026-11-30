@@ -56,7 +56,9 @@ error.
 
 ## Errors
 
-`Auditfile::from_reader` and `Auditfile::from_path` return `Result<Auditfile, Error>`:
+`Auditfile::from_reader`, `Auditfile::from_slice` and `Auditfile::from_path` return
+`Result<Auditfile, Error>`. `from_slice` reads from bytes, for use without a file system, such
+as WebAssembly in a browser.
 
 | Error | Meaning |
 | --- | --- |
@@ -71,6 +73,10 @@ error.
 | `InvalidValue` | a date, amount, code or number that cannot be read; names the element, journal, transaction and line |
 
 A `Deserialize` error names the missing or duplicate element but not where it was in the file.
+
+To tell the user which version a file is without reading it, `detect_version(&bytes)` looks only
+at the root element and its namespace and returns a `Version`, also for 3.1 and 3.2, which this
+crate cannot read. `Version::is_supported` says whether it can.
 
 The file must be well-formed XML to the end, in both modes: a file that is cut off, has a second
 root element, or has text outside the root element or mixed with elements is an error, so a
@@ -97,6 +103,17 @@ error. It reports:
 
 References are checked against the lists in the file, so a file that has no list at all (for
 example no `periods`) has every reference to it reported.
+
+Every finding has a fixed `code()`, such as `UNBALANCED_TRANSACTION`, and a `severity()`: an RGS
+code shared by several accounts is a `Warning`, everything else an `Error`. The codes do not
+change between versions, so they can be used to show the findings in another language; the
+`Display` text is English.
+
+## Transaction lines
+
+`Auditfile::lines()` gives every transaction line as one flat `JournalLine`, with its journal,
+transaction number, transaction date and effective date, account, the descriptions of the line
+and the transaction, the amount and its side. It is meant for exports, such as a spreadsheet.
 
 ## Streaming (for exceptionally large files)
 

@@ -53,4 +53,5 @@ pub use model::*;
 pub use rust_decimal::Decimal;
 pub use time::Date;
 pub use v4::{AuditfileStream, StreamedTransaction};
-pub use validate::{Finding, FindingKind, Validator};
+pub use validate::{Finding, FindingKind, Severity, Validator};
+pub use version::{Version, detect_version};

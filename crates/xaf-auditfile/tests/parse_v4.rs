@@ -24,6 +24,14 @@ fn path_and_reader_give_the_same_result() {
 }
 
 #[test]
+fn bytes_and_reader_give_the_same_result() {
+    let bytes = std::fs::read(WEBSHOP).unwrap();
+    let from_slice = Auditfile::from_slice(&bytes).unwrap();
+    let from_reader = Auditfile::from_reader(bytes.as_slice()).unwrap();
+    assert_eq!(from_slice, from_reader);
+}
+
+#[test]
 fn transactions_iterates_over_all_journals_in_order() {
     let file = Auditfile::from_path(WEBSHOP).unwrap();
     let seen: Vec<_> = file

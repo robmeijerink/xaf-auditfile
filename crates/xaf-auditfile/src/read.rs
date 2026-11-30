@@ -3,7 +3,7 @@ use std::io::{BufRead, BufReader};
 use std::path::Path;
 
 use crate::document;
-use crate::version::{self, Version};
+use crate::version;
 use crate::{Auditfile, AuditfileStream, Error, v4};
 
 impl Auditfile {
@@ -41,12 +41,29 @@ impl Auditfile {
     pub fn from_reader<R: BufRead>(mut reader: R) -> Result<Self, Error> {
         let mut bytes = Vec::new();
         reader.read_to_end(&mut bytes)?;
-        Self::from_bytes(&bytes)
+        Self::from_slice(&bytes)
+    }
+
+    /// Reads an auditfile from the bytes of a file. See [`Auditfile::from_reader`].
+    ///
+    /// This is the way in when there is no file system, for example in WebAssembly in a browser,
+    /// where the file arrives as a byte array.
+    ///
+    /// ```
+    /// use xaf_auditfile::{Auditfile, Error};
+    ///
+    /// let bytes = br#"<auditfile xmlns="http://www.auditfiles.nl/XAF/3.2"/>"#;
+    /// assert!(matches!(Auditfile::from_slice(bytes), Err(Error::UnsupportedVersion(_))));
+    /// ```
+    pub fn from_slice(bytes: &[u8]) -> Result<Self, Error> {
+        version::detect(bytes)?;
+        document::check(bytes)?;
+        v4::parse(bytes)
     }
 
     /// Reads an auditfile from a file. See [`Auditfile::from_reader`].
     pub fn from_path(path: impl AsRef<Path>) -> Result<Self, Error> {
-        Self::from_bytes(&fs::read(path)?)
+        Self::from_slice(&fs::read(path)?)
     }
 
     /// Reads an auditfile transaction by transaction instead of as a whole.
@@ -99,14 +116,5 @@ impl Auditfile {
         path: impl AsRef<Path>,
     ) -> Result<AuditfileStream<BufReader<File>>, Error> {
         Self::stream_from_reader(BufReader::new(File::open(path)?))
-    }
-
-    fn from_bytes(bytes: &[u8]) -> Result<Self, Error> {
-        match version::detect(bytes)? {
-            Version::V4 => {
-                document::check(bytes)?;
-                v4::parse(bytes)
-            }
-        }
     }
 }

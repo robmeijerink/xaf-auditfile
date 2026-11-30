@@ -18,6 +18,44 @@ pub struct Finding {
     pub location: Location,
 }
 
+impl Finding {
+    /// How serious the finding is. See [`FindingKind::severity`].
+    pub fn severity(&self) -> Severity {
+        self.kind.severity()
+    }
+
+    /// The fixed code of the finding. See [`FindingKind::code`].
+    pub fn code(&self) -> &'static str {
+        self.kind.code()
+    }
+}
+
+/// How serious a [`Finding`] is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[non_exhaustive]
+pub enum Severity {
+    /// Something that may be intended but deserves a look.
+    Warning,
+    /// The file is inconsistent: totals do not add up or a reference leads nowhere.
+    Error,
+}
+
+impl Severity {
+    /// The severity as a fixed lowercase word: `"error"` or `"warning"`.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Warning => "warning",
+            Self::Error => "error",
+        }
+    }
+}
+
+impl fmt::Display for Severity {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
 impl fmt::Display for Finding {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{}: {}", self.location, self.kind)
@@ -67,6 +105,42 @@ pub enum FindingKind {
         /// The totals of the lines.
         actual: ControlTotals,
     },
+}
+
+impl FindingKind {
+    /// A fixed code for the kind of finding, for example `"UNBALANCED_TRANSACTION"`.
+    ///
+    /// The codes do not change between versions, so they can be used to look up a message in
+    /// another language or to filter findings. The [`Display`](fmt::Display) text is English and
+    /// may be reworded.
+    pub fn code(&self) -> &'static str {
+        match self {
+            Self::UnbalancedTransaction { .. } => "UNBALANCED_TRANSACTION",
+            Self::UnbalancedOpeningBalance { .. } => "UNBALANCED_OPENING_BALANCE",
+            Self::UnknownAccount(_) => "UNKNOWN_ACCOUNT",
+            Self::UnknownVatCode(_) => "UNKNOWN_VAT_CODE",
+            Self::UnknownRelation(_) => "UNKNOWN_RELATION",
+            Self::UnknownPeriod(_) => "UNKNOWN_PERIOD",
+            Self::DuplicateAccount(_) => "DUPLICATE_ACCOUNT",
+            Self::DuplicateVatCode(_) => "DUPLICATE_VAT_CODE",
+            Self::DuplicateRelation(_) => "DUPLICATE_RELATION",
+            Self::DuplicateRgsCode(_) => "DUPLICATE_RGS_CODE",
+            Self::DuplicateTransactionNr(_) => "DUPLICATE_TRANSACTION_NR",
+            Self::ControlTotalMismatch { .. } => "CONTROL_TOTAL_MISMATCH",
+        }
+    }
+
+    /// How serious this kind of finding is.
+    ///
+    /// Everything is an [`Severity::Error`] except an RGS code linked to more than one ledger
+    /// account, which is a [`Severity::Warning`]: an administration can map several accounts,
+    /// such as two bank accounts, to the same RGS code on purpose.
+    pub fn severity(&self) -> Severity {
+        match self {
+            Self::DuplicateRgsCode(_) => Severity::Warning,
+            _ => Severity::Error,
+        }
+    }
 }
 
 impl fmt::Display for FindingKind {
@@ -474,6 +548,79 @@ fn line_location(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn every_kind() -> Vec<FindingKind> {
+        let totals = ControlTotals {
+            lines_count: 0,
+            total_debit: Decimal::ZERO,
+            total_credit: Decimal::ZERO,
+        };
+        vec![
+            FindingKind::UnbalancedTransaction {
+                debit: Decimal::ONE,
+                credit: Decimal::ZERO,
+            },
+            FindingKind::UnbalancedOpeningBalance {
+                debit: Decimal::ONE,
+                credit: Decimal::ZERO,
+            },
+            FindingKind::UnknownAccount("1".into()),
+            FindingKind::UnknownVatCode("1".into()),
+            FindingKind::UnknownRelation("1".into()),
+            FindingKind::UnknownPeriod(1),
+            FindingKind::DuplicateAccount("1".into()),
+            FindingKind::DuplicateVatCode("1".into()),
+            FindingKind::DuplicateRelation("1".into()),
+            FindingKind::DuplicateRgsCode("1".into()),
+            FindingKind::DuplicateTransactionNr("1".into()),
+            FindingKind::ControlTotalMismatch {
+                stated: totals.clone(),
+                actual: totals,
+            },
+        ]
+    }
+
+    /// The codes are a promise to callers that translate or filter on them: changing one is a
+    /// breaking change, and this test is where that shows.
+    #[test]
+    fn codes_are_fixed() {
+        let codes: Vec<_> = every_kind().iter().map(FindingKind::code).collect();
+        assert_eq!(
+            codes,
+            [
+                "UNBALANCED_TRANSACTION",
+                "UNBALANCED_OPENING_BALANCE",
+                "UNKNOWN_ACCOUNT",
+                "UNKNOWN_VAT_CODE",
+                "UNKNOWN_RELATION",
+                "UNKNOWN_PERIOD",
+                "DUPLICATE_ACCOUNT",
+                "DUPLICATE_VAT_CODE",
+                "DUPLICATE_RELATION",
+                "DUPLICATE_RGS_CODE",
+                "DUPLICATE_TRANSACTION_NR",
+                "CONTROL_TOTAL_MISMATCH",
+            ]
+        );
+    }
+
+    #[test]
+    fn only_a_duplicate_rgs_code_is_a_warning() {
+        for kind in every_kind() {
+            let expected = if matches!(kind, FindingKind::DuplicateRgsCode(_)) {
+                Severity::Warning
+            } else {
+                Severity::Error
+            };
+            assert_eq!(kind.severity(), expected, "{}", kind.code());
+        }
+    }
+
+    #[test]
+    fn severity_shows_a_fixed_word() {
+        assert_eq!(Severity::Error.to_string(), "error");
+        assert_eq!(Severity::Warning.to_string(), "warning");
+    }
 
     #[test]
     fn addition_stops_at_the_limits_instead_of_panicking() {
