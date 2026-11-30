@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.2 - 2026-11-30
 
 - `detect_version` recognises the XAF version of a file from its root element and namespace,
   including 3.1 and 3.2, which cannot be read. `Version` names the version.
